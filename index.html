@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>2D Platformer</title>
+  <style>
+    body { margin:0; overflow:hidden; background:#222; }
+    canvas { display:block; margin:0 auto; background:#88d; }
+  </style>
+</head>
+<body>
+<canvas id="game" width="800" height="450"></canvas>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+// Spieler
+let player = {x:50, y:0, w:30, h:40, vx:0, vy:0, onGround:false, lives:3};
+
+// Leveldaten
+const levels = [
+  { // Level 1
+    platforms:[{x:0,y:410,w:800,h:40},{x:200,y:300,w:120,h:20},{x:400,y:250,w:100,h:20}],
+    enemies:[{x:500,y:370,w:30,h:40,dir:1}],
+    goal:{x:750,y:360,w:30,h:50}
+  },
+  { // Level 2
+    platforms:[{x:0,y:410,w:800,h:40},{x:150,y:330,w:120,h:20},{x:320,y:260,w:120,h:20},{x:550,y:200,w:100,h:20}],
+    enemies:[{x:200,y:370,w:30,h:40,dir:1},{x:600,y:370,w:30,h:40,dir:-1}],
+    goal:{x:750,y:150,w:30,h:50}
+  }
+];
+
+let currentLevel = 0;
+
+// Reset Spieler
+function resetPlayer() {
+  player.x = 50; player.y = 0; player.vx = 0; player.vy = 0; player.onGround = false;
+}
+
+// Update
+function update() {
+  const level = levels[currentLevel];
+
+  // Bewegung
+  if(keys["ArrowLeft"] || keys["a"]) player.vx = -3;
+  else if(keys["ArrowRight"] || keys["d"]) player.vx = 3;
+  else player.vx = 0;
+
+  if((keys["ArrowUp"] || keys["w"] || keys[" "]) && player.onGround) {
+    player.vy = -9; player.onGround = false;
+  }
+
+  // Schwerkraft
+  player.vy += 0.5;
+  if(player.vy > 10) player.vy = 10;
+
+  // Position aktualisieren
+  player.x += player.vx;
+  player.y += player.vy;
+
+  // Plattform-Kollision
+  player.onGround = false;
+  for(const p of level.platforms){
+    if(player.x < p.x+p.w && player.x+player.w > p.x && player.y < p.y+p.h && player.y+player.h > p.y){
+      // von oben gelandet
+      if(player.vy > 0 && player.y+player.h-p.h/2 < p.y){
+        player.y = p.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+      }
+    }
+  }
+
+  // Boden
+  if(player.y > canvas.height){
+    player.lives--;
+    if(player.lives <= 0){ alert("Game Over!"); document.location.reload(); }
+    else resetPlayer();
+  }
+
+  // Gegner bewegen & Kollision
+  for(const e of level.enemies){
+    e.x += e.dir*2;
+    if(e.x < 0 || e.x+e.w > canvas.width) e.dir *= -1;
+    if(player.x < e.x+e.w && player.x+player.w > e.x && player.y < e.y+e.h && player.y+player.h > e.y){
+      player.lives--;
+      if(player.lives <= 0){ alert("Game Over!"); document.location.reload(); }
+      else resetPlayer();
+    }
+  }
+
+  // Ziel erreicht
+  const g = level.goal;
+  if(player.x < g.x+g.w && player.x+player.w > g.x && player.y < g.y+g.h && player.y+player.h > g.y){
+    currentLevel++;
+    if(currentLevel >= levels.length){
+      alert("Du hast gewonnen!");
+      document.location.reload();
+    } else resetPlayer();
+  }
+}
+
+// Render
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  const level = levels[currentLevel];
+
+  // Plattformen
+  ctx.fillStyle="#654321";
+  for(const p of level.platforms){
+    ctx.fillRect(p.x,p.y,p.w,p.h);
+  }
+
+  // Gegner
+  ctx.fillStyle="red";
+  for(const e of level.enemies){
+    ctx.fillRect(e.x,e.y,e.w,e.h);
+  }
+
+  // Ziel
+  ctx.fillStyle="yellow";
+  const g = level.goal;
+  ctx.fillRect(g.x,g.y,g.w,g.h);
+
+  // Spieler
+  ctx.fillStyle="lime";
+  ctx.fillRect(player.x,player.y,player.w,player.h);
+
+  // HUD
+  ctx.fillStyle="white";
+  ctx.font="20px Arial";
+  ctx.fillText("Leben: "+player.lives,10,25);
+  ctx.fillText("Level: "+(currentLevel+1),10,50);
+}
+
+// Loop
+function loop(){
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+resetPlayer();
+loop();
+</script>
+</body>
+</html>
